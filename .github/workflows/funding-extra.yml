@@ -24,7 +24,7 @@ permissions:
   contents: read
 jobs:
   offline:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -34,10 +34,7 @@ jobs:
         with:
           otp-version: '27'
           elixir-version: '1.19.5'
-      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3.1.0
-        with:
-          just-version: '1.40.0'
       - name: Check standalone CLI and offline fixtures
         run: |
-          just funding --help
-          just funding-test
+          elixir extras/funding/run.exs --help
+          elixir extras/funding/run.exs --self-test
