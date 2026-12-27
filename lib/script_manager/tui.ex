@@ -51,7 +51,10 @@ defmodule ScriptManager.TUI do
           "Generate a health-score report for repositories."},
          {"6", "Verify Local-vs-Remote Sync",
           {:fun, &ScriptManager.Verifier.run/0},
-          "Compare each repo's local HEAD message to its remote."}
+          "Compare each repo's local HEAD message to its remote."},
+         {"7", "Inventory funding documents",
+          {:fun, &ScriptManager.Funding.menu/0},
+          "Read-only inventory for one allowlisted repository."}
        ]},
       {"B", "Repository Maintenance",
        [

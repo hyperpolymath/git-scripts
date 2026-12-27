@@ -28,6 +28,13 @@ across repositories.
 
 == Usage
 
+=== Funding extra
+
+Run `just funding --help` or `just funding --audit --include OWNER/REPO`.
+See the link:extras/funding/README.adoc[funding guide] for the two templates,
+private source, account review, replacement and recovery.
+
+
 === Run the TUI
 
 [source,bash]

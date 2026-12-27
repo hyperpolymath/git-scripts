@@ -1,0 +1,30 @@
+# .github/FUNDING.yml  |  GitHub Sponsor button
+# Uncomment only the routes you use and replace every placeholder on those lines.
+# Work on a private copy. Every active value will be visible to readers.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+
+# GitHub Sponsors. Use a scalar or a list of enabled accounts.
+# Up to four people and one organisation. Check the account types before publishing.
+# github: ["GITHUB_USERNAME"]
+
+# Individuals and memberships
+# buy_me_a_coffee: "BUY_ME_A_COFFEE_USERNAME"
+# ko_fi: "KO_FI_USERNAME"
+# liberapay: "LIBERAPAY_USERNAME"
+# patreon: "PATREON_USERNAME"
+# polar: "POLAR_USERNAME"
+
+# Projects and dependencies
+# open_collective: "COLLECTIVE_SLUG"
+# thanks_dev: "u/gh/GITHUB_USERNAME"
+# issuehunt: "ISSUEHUNT_USERNAME"
+# community_bridge: "PROJECT-NAME"
+# Verify LFX Crowdfunding against your repository's editor before enabling it.
+# lfx_crowdfunding: "PROJECT-NAME"
+
+# Package sponsorship. Use npm, pypi, rubygems, maven, packagist or nuget.
+# tidelift: "npm/PACKAGE-NAME"
+
+# Up to four complete links. Use public URLs without private access tokens.
+# custom:
+#   - "https://example.org/support"

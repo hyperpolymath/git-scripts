@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Funding extra
+on:
+  push:
+    branches: [codex/funding-extra-0.2, main]
+    paths:
+      - 'extras/funding/**'
+      - 'lib/script_manager/funding*'
+      - 'lib/script_manager/funding/**'
+      - 'lib/script_manager/ownership_guard.ex'
+      - 'test/funding_test.exs'
+      - 'Justfile'
+      - '.github/workflows/funding-extra.yml'
+  pull_request:
+    paths:
+      - 'extras/funding/**'
+      - 'lib/script_manager/funding*'
+      - 'lib/script_manager/funding/**'
+      - 'lib/script_manager/ownership_guard.ex'
+      - 'test/funding_test.exs'
+      - 'Justfile'
+      - '.github/workflows/funding-extra.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1
+        with:
+          otp-version: '27'
+          elixir-version: '1.19.5'
+      - name: Check standalone CLI and offline fixtures
+        run: |
+          elixir extras/funding/run.exs --help
+          elixir extras/funding/run.exs --self-test
+      - name: Read-only inventory of this repository
+        if: github.event_name == 'push' && github.repository == 'hyperpolymath/git-scripts'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: elixir extras/funding/run.exs --audit --include "$GITHUB_REPOSITORY"
