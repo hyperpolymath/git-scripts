@@ -132,7 +132,9 @@ defmodule ScriptManager.Funding.GitHub do
       Enum.map(names, fn login ->
         case request(["users/" <> login]) do
           %{"login" => actual, "type" => kind} when kind in ["User", "Organization"] ->
-            if String.downcase(actual) != String.downcase(login), do: raise("Renamed sponsor account")
+            if String.downcase(actual) != String.downcase(login),
+              do: raise("Renamed sponsor account")
+
             kind
 
           _ ->

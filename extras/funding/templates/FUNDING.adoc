@@ -5,8 +5,8 @@ Sponsorship helps make time for maintenance, testing, documentation and releases
 
 == Ways to give
 
-Choose a route below and check the recipient, amount and renewal terms before confirming a payment.
-You can also use the *Sponsor* button where GitHub displays it.
+Use the *Sponsor* button where GitHub displays it, or see the funding configuration below.
+Check the recipient, amount and renewal terms before confirming a payment.
 
 // funding:routes
 

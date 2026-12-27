@@ -42,7 +42,10 @@ defmodule ScriptManager.FundingTest do
       Process.put({:tree, r.head}, t)
     end
 
-    def list("owner"), do: Enum.map(~w(owner/alpha owner/beta owner/.git-private-farm), &get/1)
+    def list("owner") do
+      names = ~w(owner/alpha owner/beta owner/.git-private-farm)
+      Enum.map(names ++ Process.get(:more, []), &get/1)
+    end
     def get(name), do: Process.get({:repo, name}) || raise("missing repo")
     def tree(r), do: Process.get({:tree, r.head}) || raise("missing tree")
     def blob(_, sha), do: Process.get({:blob, sha}) || raise("missing blob")
@@ -331,6 +334,7 @@ defmodule ScriptManager.FundingTest do
 
   test "legacy donor syntax and a yes decision save the value without editing its source" do
     Fake.init(@repo, "PUBLIC", %{".github/funding.yaml" => "thanks_dev: u/gh/ada\n"})
+
     call(["--transfer", @repo, "--sync-farm", "--apply"], :ok, fn prompt ->
       if prompt =~ "thanks_dev" do
         assert prompt =~ "owner/alpha (PUBLIC)"
@@ -362,6 +366,7 @@ defmodule ScriptManager.FundingTest do
   test "independent delete and keep decisions leave unrelated files and templates intact" do
     keep = %{"other/FUNDING.rst" => "keep", "extras/funding/templates/FUNDING.yml" => "template"}
     Fake.init(@repo, "PUBLIC", Map.put(keep, "FUNDING.md", "delete"))
+
     call(["--replace", "--include", @repo, "--apply", "--top-link"], :ok, fn prompt ->
       cond do
         prompt =~ "FUNDING.md" -> "delete"
@@ -369,6 +374,7 @@ defmodule ScriptManager.FundingTest do
         true -> approve(prompt)
       end
     end)
+
     result = Fake.files(Fake.get(@repo))
     assert Map.take(result, Map.keys(keep)) == keep
     assert result["FUNDING.adoc"] =~ "docs/FUNDING.adoc"
@@ -383,5 +389,14 @@ defmodule ScriptManager.FundingTest do
     assert_raise RuntimeError, fn ->
       Plan.undo!(%{"README" => {"100644", GitHub.hash("a")}}, %{}, "run", nil)
     end
+  end
+
+  test "bulk delivery cannot change inherited defaults behind an exclusion" do
+    Fake.init("owner/.github", "PUBLIC", %{})
+    Process.put(:more, ["owner/.github"])
+    call(~w(--add --all --exclude owner/beta --apply))
+    assert Process.get(:writes) == [@repo]
+    call(~w(--add --include owner/.github --apply))
+    assert Process.get(:writes) == [@repo, "owner/.github"]
   end
 end

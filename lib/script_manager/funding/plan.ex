@@ -17,7 +17,13 @@ defmodule ScriptManager.Funding.Plan do
   # Rollback still examines both complete trees, including unrelated differences.
   def inventory(tree) do
     Map.filter(tree, fn {p, _} ->
-      funding?(p) or String.downcase(p) in [".github", "docs", ".machine_readable", ".machine_readable/archive"] or
+      funding?(p) or
+        String.downcase(p) in [
+          ".github",
+          "docs",
+          ".machine_readable",
+          ".machine_readable/archive"
+        ] or
         String.starts_with?(String.downcase(p), ".machine_readable/archive/funding")
     end)
   end

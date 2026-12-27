@@ -86,7 +86,10 @@ just funding --validate --include OWNER/REPO
 just funding --add --all --owner OWNER --exclude OWNER/EXCEPTION
 ----
 
-Repeat `--include` or `--exclude`. Exclusions win. Use `--all` without
+Repeat `--include` or `--exclude`. Exclusions win.
+Bulk delivery skips the special `OWNER/.github` repository because its defaults
+can affect excluded repositories. Select that repository explicitly only if you
+want to manage inherited Sponsor links. Use `--all` without
 `--owner` only to select every configured owner. The policy comes from
 link:../../config/owners.config[owners.config] or the existing
 `GIT_SCRIPTS_ALLOWED_OWNERS` environment override. The override *replaces*

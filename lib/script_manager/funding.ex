@@ -151,16 +151,33 @@ defmodule ScriptManager.Funding do
       |> Enum.reject(fn r ->
         GitHub.name!(r.name) in excludes or String.ends_with?(r.name, "/.git-private-farm")
       end)
+      |> Enum.map(fn r ->
+        # An owner-wide default could also affect repositories excluded from this run.
+        if String.ends_with?(r.name, "/.github") && (opts[:add] || opts[:replace]) do
+          if opts[:all] do
+            %{r | skip: "owner defaults require explicit --include"}
+          else
+            IO.puts("CAUTION · #{r.name} can affect every inheriting repository for this owner")
+            r
+          end
+        else
+          r
+        end
+      end)
       |> Enum.sort_by(& &1.name)
 
     audit? = opts[:audit] || opts[:status] || false
-    {ok, skip} = Enum.split_with(items, &(is_nil(&1.skip) or (audit? and &1.skip == "no write permission")))
+
+    {ok, skip} =
+      Enum.split_with(items, &(is_nil(&1.skip) or (audit? and &1.skip == "no write permission")))
+
     Enum.each(skip, &IO.puts("SKIP #{&1.name} · #{&1.skip}"))
     IO.puts("#{length(ok)} eligible · #{length(skip)} ineligible")
 
     if ok == [] &&
          (opts[:all] || opts[:include] || opts[:add] || opts[:replace] || opts[:transfer] ||
-            opts[:validate]), do: raise("No eligible repositories")
+            opts[:validate]),
+       do: raise("No eligible repositories")
 
     {ok, excludes}
   end
@@ -243,7 +260,8 @@ defmodule ScriptManager.Funding do
       yaml = Routes.encode(routes)
       page = Routes.document(template, routes)
 
-      if opts[:apply] || mode == :validate, do: api.verify_accounts!(Map.get(routes, "github", []))
+      if opts[:apply] || mode == :validate,
+        do: api.verify_accounts!(Map.get(routes, "github", []))
 
       desired = Plan.targets(yaml, page, opts[:top_link])
       run = new_id()
