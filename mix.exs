@@ -26,7 +26,7 @@ defmodule ScriptManager.MixProject do
   # Run "mix help compile.app" to learn about applications.
   def application do
     [
-      extra_applications: [:logger],
+      extra_applications: [:logger, :crypto],
       mod: {ScriptManager.Application, []}
     ]
   end
@@ -34,6 +34,7 @@ defmodule ScriptManager.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
+      {:yamerl, "== 0.10.0"},
       {:jason, "~> 1.4"},       # JSON parser
       {:req, "~> 0.5"},         # HTTP client
       {:http_capability_gateway, git: "https://github.com/hyperpolymath/http-capability-gateway.git", runtime: false},

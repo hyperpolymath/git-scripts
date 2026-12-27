@@ -71,3 +71,12 @@ full-build:
     just run
 secret-scan-trufflehog:
     @command -v trufflehog >/dev/null && trufflehog filesystem . --only-verified || true
+
+# Funding documents and Sponsor links. Preview by default.
+[positional-arguments]
+funding *args:
+    @elixir extras/funding/run.exs "$@"
+
+# Isolated tests without account access
+funding-test:
+    @elixir extras/funding/run.exs --self-test

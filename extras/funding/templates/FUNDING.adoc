@@ -1,0 +1,21 @@
+= Support this project
+
+If you rely on this project, you can help keep it working for the next person who needs it.
+Sponsorship helps make time for maintenance, testing, documentation and releases.
+
+== Ways to give
+
+Choose a route below and check the recipient, amount and renewal terms before confirming a payment.
+You can also use the *Sponsor* button where GitHub displays it.
+
+// funding:routes
+
+The link:../.github/FUNDING.yml[funding configuration] lists the accounts and links used for this repository.
+
+== Other ways to help
+
+* Describe a bug with the smallest example that reproduces it.
+* Try the installation instructions on a fresh system and tell us where you got stuck.
+* Review a change, improve an example or add a regression test.
+
+Please keep payment details and other personal information out of public issues.

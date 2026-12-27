@@ -8,6 +8,8 @@ defmodule ScriptManager.CLI do
   @doc "
   Main entry point
   "
+  def main(["funding" | args]), do: ScriptManager.Funding.main(args)
+
   def main(_args) do
     ScriptManager.TUI.run()
   end

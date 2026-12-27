@@ -1,0 +1,158 @@
+= Funding extra
+:toc:
+:toclevels: 2
+
+Version 0.2.0-rc.1 · preview by default · GitHub.com
+
+Use this extra to review sponsorship accounts once, store a publishable configuration
+in a private repository and deliver the same routes to selected repositories.
+All writes go to the default branch. They can trigger normal push workflows.
+Try one repository before considering an entire owner.
+
+== First run
+
+Install Elixir 1.19 with OTP 27 or newer, Hex, Rebar3, just and GitHub CLI.
+The standalone launcher installs only the locked yamerl parser on its first run.
+The parent application's HTTP and web services are unnecessary for this launcher.
+Run these commands in the checkout with your own GitHub CLI session.
+
+[source,shell]
+----
+mix local.hex --force
+mix local.rebar --force
+just funding-test
+gh auth status --hostname github.com
+just funding --audit --include OWNER/REPO
+just funding --audit --all --owner OWNER --exclude OWNER/EXCEPTION
+----
+
+The audit reads paths and prints coverage counts. It does not inspect payment values.
+The rebuilt Script Manager offers the single-repository inventory under Audits & Reports,
+item 7. The escript also accepts `funding` followed by the same options.
+The optional reposystem recipe uses a sibling git-scripts checkout.
+Set `GIT_SCRIPTS_DIR` to its absolute path for a different layout.
+Use absolute paths for personal input files.
+
+== Prepare the two files
+
+* Copy link:templates/FUNDING.yml[FUNDING.yml] outside the checkout.
+  Uncomment only the routes you use. Replace all active placeholders.
+* link:templates/FUNDING.adoc[FUNDING.adoc] works as supplied.
+  To change the text, edit a separate copy and keep one `// funding:routes` line.
+  Read the whole page before approving. Everything in it is destined for publication.
+
+[source,shell]
+----
+just funding --sync-farm --funding-yml "$HOME/private/FUNDING.yml" --funding-adoc "$HOME/private/FUNDING.adoc" --farm OWNER/.git-private-farm
+----
+
+An initial sync can also use the bundled page. The private farm must already
+exist, have a branch and be included in the owner allowlist. With multiple owners,
+specify one explicit farm. Future runs read its pinned `funding/FUNDING.yml`
+and `funding/FUNDING.adoc`. The YAML is normalised and comments are discarded.
+The farm keeps the AsciiDoc marker. The targets receive the rendered page.
+Run the preview again with `--apply` and type the requested run ID to confirm.
+
+== Recover existing accounts
+
+[source,shell]
+----
+just funding --transfer --all --owner OWNER
+just funding --sync-farm --transfer-from OWNER/DONOR --farm OWNER/.git-private-farm
+----
+
+Each usable YAML value is offered with its repository, visibility, file and revision.
+Type `yes` to approve a candidate for the shared configuration.
+Review private identifiers, project-specific beneficiaries, package names and custom URLs
+especially carefully. Keep terminal output private. A candidate might name a different
+project, a previous maintainer or a test account. No account ownership is inferred.
+Existing entries remain in place. Blank slots and recognised placeholders may be filled.
+For a single-valued key the first approved candidate wins. Repeat with an edited input
+file to choose another. Invalid documents are reported for manual review.
+There is no scraping of payment addresses from prose.
+
+The preview is ephemeral. Add `--sync-farm --apply` to save confirmed transfers.
+Approval is requested again in a fresh invocation. The final prompt covers the
+complete proposed publication. Anyone with access to a destination can read it.
+Never supply access tokens, signed URLs or confidential notes.
+
+== Deliver and check
+
+[source,shell]
+----
+just funding --add --include OWNER/REPO
+just funding --replace --include:OWNER/REPO --top-link
+just funding --validate --include OWNER/REPO
+just funding --add --all --owner OWNER --exclude OWNER/EXCEPTION
+----
+
+Repeat `--include` or `--exclude`. Exclusions win. Use `--all` without
+`--owner` only to select every configured owner. The policy comes from
+link:../../config/owners.config[owners.config] or the existing
+`GIT_SCRIPTS_ALLOWED_OWNERS` environment override. The override *replaces*
+the file policy. Use only owners you control. The authenticated account must see
+the repositories, including private ones. API visibility limits the inventory.
+
+[cols="1,4",options="header"]
+|===
+|Operation |Effect
+|`--audit`, `--status` |Count documents visible on eligible branches. A path alone does not establish that a Sponsor button is enabled.
+|`--add` |Create missing `.github/FUNDING.yml` and `docs/FUNDING.adoc`. A conflicting destination or case variant preserves the entire repository, so a new page cannot contradict an existing account.
+|`--top-link` |Also manage a small root `FUNDING.adoc` link. Without this switch, replacement treats an existing root page as a separate document to review.
+|`--replace` |Inspect nested `FUNDING` and `FUNDING.*` files case-insensitively. Templates shipped with this tool and its own archives are excluded. Type `archive`, `delete` or `keep` for each legacy path. For an existing destination, choose `archive`, `replace` or `keep`. Keeping a conflicting destination cancels all changes to that repository.
+|`--validate` |Compare target bytes with the rendered farm data. Drift or a conflict returns nonzero. Use the same top-link setting as the delivery.
+|`--apply` |After review and an explicit typed confirmation, commit changes. Without it all operations are previews. A conflict returns nonzero even if other approved repositories succeeded.
+|===
+
+Archive copies stay in the *same repository*, with the same visibility, under
+`.machine_readable/archive/funding/RUN-ID/ORIGINAL-PATH`. Deletion retains Git history.
+A lower-case sponsor file needs an explicit archive or delete decision before the canonical path can be installed.
+Avoid deleting upstream documents embedded inside other projects.
+
+=== Partial runs and recovery
+
+Each changed repository receives one commit conditional on its reviewed branch tip.
+A combined sync and delivery writes the farm first. A failed farm update stops distribution.
+Archived, disabled, empty, read-only, forked and internal repositories are skipped.
+A truncated tree, stale revision, blocked write or API error stops the run.
+No branch protection settings change. The run is atomic within a repository.
+Earlier successful commits remain in place if another repository fails.
+
+A local journal under `$XDG_STATE_HOME/git-scripts/funding`
+(default `~/.local/state/git-scripts/funding`) records repository names,
+visibility, branch IDs and before/after revisions. Keep journals private.
+After an interruption, check any unmatched attempt against the remote branch.
+Preview the same selection again to resume. Unchanged paths produce no commit.
+
+[source,shell]
+----
+just funding --rollback RUN-ID
+just funding --rollback RUN-ID --apply
+----
+
+Recovery checks the current head, original parent, branch, identity, visibility and
+run label. It creates compensating commits in reverse order from the previous Git blobs.
+A later edit requires manual review. A partial rollback also needs review before retrying.
+Use a small selection to keep recovery manageable.
+
+== Platform review
+
+The link:https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository[GitHub sponsor guide]
+documents up to four developers plus one organisation, one identifier per external platform
+and four custom links. The parser checks syntax and counts. Check account types, eligibility,
+beneficiaries and live links yourself. Five GitHub entries require one organisation.
+The link:https://docs.github.com/en/graphql/reference/repos#fundingplatform[GitHub funding platform enum]
+also includes LFX Crowdfunding. Its template entry is commented separately because the sponsor guide omits it.
+Recheck both references before changing the keys, tests or examples.
+The tool does not enable Sponsorships in repository settings.
+
+== Public templates
+
+Share only the two unfilled templates. To create separate public Gists from a clean checkout,
+review both files first and use an account with Gist access.
+
+[source,shell]
+----
+gh gist create --public --desc "GitHub funding routes template" extras/funding/templates/FUNDING.yml
+gh gist create --public --desc "Project funding page template" extras/funding/templates/FUNDING.adoc
+----
