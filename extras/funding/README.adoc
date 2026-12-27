@@ -113,7 +113,8 @@ Avoid deleting upstream documents embedded inside other projects.
 
 Each changed repository receives one commit conditional on its reviewed branch tip.
 A combined sync and delivery writes the farm first. A failed farm update stops distribution.
-Archived, disabled, empty, read-only, forked and internal repositories are skipped.
+Archived, disabled, empty, forked and internal repositories are skipped.
+Explicit audits can also inspect read-only repositories. Writes require write access.
 A truncated tree, stale revision, blocked write or API error stops the run.
 No branch protection settings change. The run is atomic within a repository.
 Earlier successful commits remain in place if another repository fails.
@@ -139,7 +140,7 @@ Use a small selection to keep recovery manageable.
 
 The link:https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository[GitHub sponsor guide]
 documents up to four developers plus one organisation, one identifier per external platform
-and four custom links. The parser checks syntax and counts. Check account types, eligibility,
+and four custom links. Apply and validation check GitHub account types and counts. Check eligibility,
 beneficiaries and live links yourself. Five GitHub entries require one organisation.
 The link:https://docs.github.com/en/graphql/reference/repos#fundingplatform[GitHub funding platform enum]
 also includes LFX Crowdfunding. Its template entry is commented separately because the sponsor guide omits it.

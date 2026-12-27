@@ -38,3 +38,8 @@ jobs:
         run: |
           elixir extras/funding/run.exs --help
           elixir extras/funding/run.exs --self-test
+      - name: Read-only inventory of this repository
+        if: github.event_name == 'push' && github.repository == 'hyperpolymath/git-scripts'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: elixir extras/funding/run.exs --audit --include "$GITHUB_REPOSITORY"
