@@ -11,7 +11,7 @@ on:
 
 jobs:
   call-estate-audit:
-    uses: hyperpolymath/cicd-suite/.github/workflows/main-estate-audit.yml@feat/cicd-workflow-call
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/main-estate-audit.yml@b01a42b78bab413b064abd58cddf50f944d447ad # proven-cicd-and-workflows main, 2026-12-28
     permissions:
       actions: read
       contents: read
