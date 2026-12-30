@@ -39,11 +39,13 @@ private source, account review, replacement and recovery.
 
 [source,bash]
 ----
-cd /var/mnt/eclipse/repos/git-scripts
-./launchers/git-scripts-launcher-enhanced.sh
+cd git-scripts
+bash launchers/git-scripts-launcher.sh
 ----
 
 === Build from Source
+
+Requires Elixir `~> 1.19` (see `mix.exs`) and Erlang/OTP.
 
 [source,bash]
 ----

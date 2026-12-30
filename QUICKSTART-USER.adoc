@@ -9,6 +9,7 @@ Get up and running in 60 seconds.
 
 * Git 2.40+
 * just (command runner) — https://just.systems
+* Elixir `~> 1.19` and Erlang/OTP (see `mix.exs`)
 
 == Install
 
@@ -16,20 +17,19 @@ Get up and running in 60 seconds.
 ----
 git clone https://github.com/hyperpolymath/git-scripts
 cd git-scripts
-just doctor    # check toolchain
-just heal      # auto-install missing tools
+just help      # list the available recipes
 ----
 
 == First Run
 
 [source,bash]
 ----
-just tour      # guided project tour
-just help-me   # see common workflows
+just build     # build the escript (mix escript.build)
+just run       # run the TUI
 ----
 
 == Get Help
 
-* `just help-me` — common workflows
-* `just doctor` — diagnose toolchain issues
+* `just help` — list the available recipes
+* `just test` — run the test suite
 * https://github.com/hyperpolymath/git-scripts/issues — report bugs

@@ -9,7 +9,7 @@ Clone, build, test, contribute.
 
 * Git 2.40+
 * just (command runner)
-* See `just doctor` output for language-specific requirements
+* Elixir `~> 1.19` and Erlang/OTP (see `mix.exs`)
 
 == Setup
 
@@ -17,23 +17,23 @@ Clone, build, test, contribute.
 ----
 git clone https://github.com/hyperpolymath/git-scripts
 cd git-scripts
-just doctor    # verify toolchain
-just heal      # auto-install missing tools
+just help      # list the available recipes
 ----
 
 == Development Workflow
 
 [source,bash]
 ----
-just tour      # understand the codebase
-just help-me   # see available commands
+just build     # build the escript
+just test      # run the test suite
 ----
 
 == Before Committing
 
 [source,bash]
 ----
-just assail    # run panic-attacker security scan
+just test      # tests pass
+just secret-scan-trufflehog  # optional; needs trufflehog on PATH
 ----
 
 == Contributing
