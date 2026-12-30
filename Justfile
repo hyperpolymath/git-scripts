@@ -9,6 +9,7 @@ default:
 
 # Build the escript and promote it to ./script_manager, the path run uses
 build:
+    mix deps.get
     mix escript.build
     cp _build/script_manager.escript ./script_manager
     chmod +x ./script_manager

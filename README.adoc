@@ -40,7 +40,7 @@ private source, account review, replacement and recovery.
 [source,bash]
 ----
 cd git-scripts
-./launchers/git-scripts-launcher.sh
+bash launchers/git-scripts-launcher.sh
 ----
 
 === Build from Source
