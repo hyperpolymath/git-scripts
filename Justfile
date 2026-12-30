@@ -7,11 +7,14 @@ import? "contractile.just"
 default:
     just --list
 
-# Build the escript
+# Build the escript and promote it to ./script_manager, the path run uses
 build:
+    mix deps.get
     mix escript.build
+    cp _build/script_manager.escript ./script_manager
+    chmod +x ./script_manager
 
-# Run the TUI
+# Run the TUI (the artifact just build promotes; build first)
 run:
     ./script_manager --interactive
 
