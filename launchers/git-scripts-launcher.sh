@@ -4,10 +4,13 @@
 
 set -euo pipefail
 
-# Configuration
-GIT_SCRIPTS_DIR="/var/mnt/eclipse/repos/git-scripts"
-CLEANUP_SCRIPTS_DIR="/var/mnt/eclipse/cleanup_scripts"
-DOCUMENTATION_DIR="/var/mnt/eclipse/repos"
+# Configuration: resolve this checkout from the launcher's own location
+# (launchers/ sits at the repository root), so a clone anywhere works.
+# Each directory can still be overridden from the environment.
+LAUNCHER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GIT_SCRIPTS_DIR="${GIT_SCRIPTS_DIR:-$(dirname "$LAUNCHER_DIR")}"
+CLEANUP_SCRIPTS_DIR="${CLEANUP_SCRIPTS_DIR:-$GIT_SCRIPTS_DIR/cleanup_scripts}"
+DOCUMENTATION_DIR="${DOCUMENTATION_DIR:-$GIT_SCRIPTS_DIR}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -180,7 +183,9 @@ while true; do
                     mix deps.get
                     mix compile
                     mix escript.build
-                    echo -e "${GREEN}✅ Elixir escript rebuilt${NC}"
+                    cp _build/script_manager.escript ./script_manager
+                    chmod +x ./script_manager
+                    echo -e "${GREEN}✅ Elixir escript rebuilt and promoted to ./script_manager${NC}"
                     ;;
                 2)
                     echo -e "${GREEN}Script Versions:${NC}"
