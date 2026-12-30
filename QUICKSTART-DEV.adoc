@@ -26,7 +26,6 @@ just help      # list the available recipes
 ----
 just build     # build the escript
 just test      # run the test suite
-just lint      # mix credo
 ----
 
 == Before Committing
