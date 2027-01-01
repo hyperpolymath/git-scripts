@@ -383,6 +383,58 @@ defmodule ScriptManager.FundingTest do
     refute result["FUNDING.md"]
   end
 
+  test "one consent covers case variants of a GitHub login and shows every origin" do
+    Fake.init(@farm, "PRIVATE", %{
+      "funding/FUNDING.yml" => "# No accounts yet\n",
+      "funding/FUNDING.adoc" => @page
+    })
+
+    Fake.init(@repo, "PUBLIC", %{@yaml => "github: Ada\n"})
+    Fake.init("owner/beta", "PRIVATE", %{"nested/FUNDING.yml" => "github: ada\n"})
+
+    call(~w(--transfer --sync-farm --all --apply), :ok, fn prompt ->
+      if String.starts_with?(prompt, "Publish github") do
+        assert prompt =~ "owner/alpha (PUBLIC)"
+        assert prompt =~ "owner/beta (PRIVATE)"
+        assert prompt =~ "nested/FUNDING.yml"
+        send(self(), :offered)
+        "yes"
+      else
+        approve(prompt)
+      end
+    end)
+
+    assert_received :offered
+    refute_received :offered
+    assert Process.get(:writes) == [@farm]
+    assert Fake.files(Fake.get(@farm))["funding/FUNDING.yml"] == "github: \"Ada\"\n"
+  end
+
+  test "declining a GitHub login also declines case variants while custom paths stay distinct" do
+    sources = [
+      {"first", %{"github" => ["Ada"], "custom" => ["https://support.test/One"]}},
+      {"second", %{"github" => ["ada"], "custom" => ["https://support.test/one"]}}
+    ]
+
+    chosen =
+      Routes.transfer(%{}, sources, fn prompt ->
+        if String.starts_with?(prompt, "Publish github") do
+          send(self(), :declined)
+          "no"
+        else
+          "yes"
+        end
+      end)
+
+    assert_received :declined
+    refute_received :declined
+    assert chosen == %{"custom" => ["https://support.test/One", "https://support.test/one"]}
+
+    base = %{"github" => ["ADA", "GITHUB_USERNAME"]}
+    donor = [{"third", %{"github" => ["ada"]}}]
+    assert Routes.transfer(base, donor, fn _ -> flunk("duplicate offer") end) == base
+  end
+
   test "refuses duplicate GitHub logins even with different casing" do
     assert_raise RuntimeError, fn -> Routes.parse!("github: [Ada, ada]") end
   end

@@ -63,6 +63,8 @@ just funding --sync-farm --transfer-from OWNER/DONOR --farm OWNER/.git-private-f
 ----
 
 Each usable YAML value is offered with its repository, visibility, file and revision.
+Case variants of a GitHub login share one decision with all sources shown.
+Custom links keep their exact spelling, including upper- and lower-case paths.
 Type `yes` to approve a candidate for the shared configuration.
 Review private identifiers, project-specific beneficiaries, package names and custom URLs
 especially carefully. Keep terminal output private. A candidate might name a different
