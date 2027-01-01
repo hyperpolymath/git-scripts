@@ -29,7 +29,7 @@ defmodule ScriptManager.Funding do
   @farm_yaml "funding/FUNDING.yml"
   @farm_doc "funding/FUNDING.adoc"
   @help """
-  Funding extra 0.2.0-rc.1 · GitHub.com
+  Funding extra 0.2.0-rc.2 · GitHub.com
     just funding --audit --all [--owner OWNER] [--exclude OWNER/REPO]
     just funding --sync-farm --funding-yml FILE [--funding-adoc FILE]
     just funding --transfer --include OWNER/REPO [--sync-farm]
@@ -153,7 +153,7 @@ defmodule ScriptManager.Funding do
       end)
       |> Enum.map(fn r ->
         # An owner-wide default could also affect repositories excluded from this run.
-        if String.ends_with?(r.name, "/.github") && (opts[:add] || opts[:replace]) do
+        if String.ends_with?(r.name, "/.github") && (opts[:add] || opts[:replace] || opts[:validate]) do
           if opts[:all] do
             %{r | skip: "owner defaults require explicit --include"}
           else
@@ -173,6 +173,9 @@ defmodule ScriptManager.Funding do
 
     Enum.each(skip, &IO.puts("SKIP #{&1.name} · #{&1.skip}"))
     IO.puts("#{length(ok)} eligible · #{length(skip)} ineligible")
+
+    if opts[:validate] && opts[:include] && skip != [],
+       do: raise("Cannot validate all explicitly selected repositories")
 
     if ok == [] &&
          (opts[:all] || opts[:include] || opts[:add] || opts[:replace] || opts[:transfer] ||
@@ -268,7 +271,7 @@ defmodule ScriptManager.Funding do
 
       fc =
         if opts[:sync_farm],
-          do: Plan.make(ft, %{@farm_yaml => yaml, @farm_doc => template}, :farm, run, nil, nil),
+          do: Plan.make(ft, %{@farm_yaml => yaml, @farm_doc => template}, :farm, run, reader(farm, ft, api), nil),
           else: %{}
 
       if match?({:conflict, _}, fc), do: raise("Conflicting farm paths")
@@ -404,50 +407,85 @@ defmodule ScriptManager.Funding do
     File.chmod!(path, 0o600)
   end
 
-  defp write(r, c, run, api) do
-    row = %{name: r.name, id: r.id, head: r.head, ref: r.ref, visibility: r.visibility}
+  # Hash a canonical list of paths and resulting Git blob IDs, including deletions.
+  # Keep payment data and file contents out of the receipt.
+  defp fingerprint(paths, lookup) do
+    rows = for p <- Enum.sort(paths), do: [p, lookup.(p)]
+    :crypto.hash(:sha256, JSON.encode!(rows)) |> Base.encode16(case: :lower)
+  end
+
+  defp write(r, c, run, api, archive_run \\ nil) do
+    digest = fingerprint(Map.keys(c), fn p -> if c[p], do: GitHub.hash(c[p]) end)
+    row = %{name: r.name, id: r.id, head: r.head, ref: r.ref, visibility: r.visibility,
+            plan: digest, archive_run: archive_run || run}
+    IO.puts("Writing #{r.name} · recovery run #{run}")
     record(run, row)
     after_sha = api.commit(r, c, title(run))
     record(run, Map.put(row, :after, after_sha))
     IO.puts("COMMITTED #{r.name} #{after_sha} · run #{run}")
   end
 
+  defp receipts(path) do
+    rows = File.stream!(path) |> Enum.map(&JSON.decode!/1)
+    entries =
+      rows |> Enum.chunk_every(2) |> Enum.map(fn
+        [before, %{"after" => sha} = confirmed] when is_binary(sha) ->
+          if Map.delete(confirmed, "after") != before, do: raise("Mismatched journal rows")
+          confirmed
+        [%{"plan" => _} = attempt] when not is_map_key(attempt, "after") ->
+          attempt
+        _ -> raise "Unpaired or incomplete journal. Check the branch manually"
+      end)
+    if entries == [] or Enum.uniq_by(entries, & &1["name"]) != entries,
+       do: raise("Empty or duplicate journal entries")
+    Enum.reverse(entries)
+  end
+
+  defp check_run!(id) do
+    unless is_binary(id) and Regex.match?(~r/\A[0-9a-f]{20}\z/, id), do: raise("Invalid run ID")
+    id
+  end
+
+  defp restore(entry, id, api) do
+    r = api.get(GitHub.name!(entry["name"]))
+    unless is_nil(r.skip) and r.id == entry["id"] and r.ref == entry["ref"] and
+             r.visibility == entry["visibility"] and (is_nil(entry["after"]) or r.head == entry["after"]),
+      do: raise("Rollback blocked by changed repository #{r.name}")
+
+    if is_nil(entry["after"]) and r.head == entry["head"] do
+      IO.puts("Unconfirmed write · unchanged tip at #{r.name}, nothing to restore")
+      []
+    else
+      parent = api.parent!(r, title(id))
+      if parent != entry["head"], do: raise("Rollback parent mismatch")
+      current = api.tree(r)
+      prior = api.tree(%{r | head: parent})
+      archive_run = check_run!(Map.get(entry, "archive_run", id))
+      changes = Plan.undo!(current, prior, archive_run, &api.blob(r, &1))
+      actual = fingerprint(Map.keys(changes), fn p ->
+        if Map.has_key?(current, p), do: Plan.regular!(current, p)
+      end)
+
+      # Paired rc.1 receipts predate the digest. An unmatched write always needs one.
+      unless map_size(changes) > 0 and
+               (entry["plan"] == actual or (is_binary(entry["after"]) and not Map.has_key?(entry, "plan"))),
+        do: raise("Remote changes do not match the recorded funding plan")
+      if is_nil(entry["after"]), do: IO.puts("Recovered unacknowledged commit #{r.head} in #{r.name}")
+      IO.puts("Restore #{r.name} to funding state at #{parent}")
+      show(changes, current)
+      [{r, changes, archive_run}]
+    end
+  end
+
   defp rollback(opts, api, ask) do
-    id = opts[:rollback]
-    unless Regex.match?(~r/\A[0-9a-f]{20}\z/, id), do: raise("Invalid run ID")
-    entries = Path.join(logdir(), id <> ".jsonl") |> File.stream!() |> Enum.map(&JSON.decode!/1)
-    results = entries |> Enum.filter(& &1["after"]) |> Enum.reverse()
+    id = check_run!(opts[:rollback])
+    entries = Path.join(logdir(), id <> ".jsonl") |> receipts()
+    plans = Enum.flat_map(entries, &restore(&1, id, api))
 
-    if length(entries) != 2 * length(results),
-      do:
-        IO.puts(
-          "Incomplete attempt recorded. Manually check its branch. Only confirmed commits are eligible"
-        )
-
-    if results == [], do: raise("No confirmed commits")
-
-    plans =
-      for entry <- results do
-        r = api.get(GitHub.name!(entry["name"]))
-
-        unless is_nil(r.skip) and r.id == entry["id"] and r.head == entry["after"] and
-                 r.ref == entry["ref"] and r.visibility == entry["visibility"],
-               do: raise("Rollback blocked by changed repository #{r.name}")
-
-        parent = api.parent!(r, title(id))
-        if parent != entry["head"], do: raise("Rollback parent mismatch")
-        current = api.tree(r)
-        prior = api.tree(%{r | head: parent})
-        changes = Plan.undo!(current, prior, id, &api.blob(r, &1))
-        IO.puts("Restore #{r.name} to funding state at #{parent}")
-        show(changes, current)
-        {r, changes}
-      end
-
-    if opts[:apply] do
+    if opts[:apply] && plans != [] do
       run = new_id()
       approve!(ask, run)
-      Enum.each(plans, fn {r, c} -> write(r, c, run, api) end)
+      Enum.each(plans, fn {r, c, archive_run} -> write(r, c, run, api, archive_run) end)
     end
 
     :ok

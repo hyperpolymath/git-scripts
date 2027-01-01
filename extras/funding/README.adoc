@@ -2,12 +2,13 @@
 :toc:
 :toclevels: 2
 
-Version 0.2.0-rc.1 · preview by default · GitHub.com
+Version 0.2.0-rc.2 · preview by default · GitHub.com
 
 Use this extra to review sponsorship accounts once, store a publishable configuration
 in a private repository and deliver the same routes to selected repositories.
 All writes go to the default branch. They can trigger normal push workflows.
 Try one repository before considering an entire owner.
+See link:RELEASE.adoc[release checks and the pilot procedure].
 
 == First run
 
@@ -50,14 +51,14 @@ An initial sync can also use the bundled page. The private farm must already
 exist, have a branch and be included in the owner allowlist. With multiple owners,
 specify one explicit farm. Future runs read its pinned `funding/FUNDING.yml`
 and `funding/FUNDING.adoc`. The YAML is normalised and comments are discarded.
-The farm keeps the AsciiDoc marker. The targets receive the rendered page.
+The farm keeps the AsciiDoc marker on its own line. The targets receive the rendered page.
 Run the preview again with `--apply` and type the requested run ID to confirm.
 
 == Recover existing accounts
 
 [source,shell]
 ----
-just funding --transfer --all --owner OWNER
+just funding --transfer --all --owner OWNER --farm OWNER/.git-private-farm
 just funding --sync-farm --transfer-from OWNER/DONOR --farm OWNER/.git-private-farm
 ----
 
@@ -70,6 +71,10 @@ Existing entries remain in place. Blank slots and recognised placeholders may be
 For a single-valued key the first approved candidate wins. Repeat with an edited input
 file to choose another. Invalid documents are reported for manual review.
 There is no scraping of payment addresses from prose.
+
+The farm's canonical source paths are separate from the farm's own Sponsor button.
+When bootstrapping, use a local file or an explicitly selected donor.
+Existing noncanonical farm files stay in place. Compare them manually before adoption.
 
 The preview is ephemeral. Add `--sync-farm --apply` to save confirmed transfers.
 Approval is requested again in a fresh invocation. The final prompt covers the
@@ -87,7 +92,7 @@ just funding --add --all --owner OWNER --exclude OWNER/EXCEPTION
 ----
 
 Repeat `--include` or `--exclude`. Exclusions win.
-Bulk delivery skips the special `OWNER/.github` repository because its defaults
+Bulk delivery and bulk validation skip the special `OWNER/.github` repository because its defaults
 can affect excluded repositories. Select that repository explicitly only if you
 want to manage inherited Sponsor links. Use `--all` without
 `--owner` only to select every configured owner. The policy comes from
@@ -118,14 +123,20 @@ Each changed repository receives one commit conditional on its reviewed branch t
 A combined sync and delivery writes the farm first. A failed farm update stops distribution.
 Archived, disabled, empty, forked and internal repositories are skipped.
 Explicit audits can also inspect read-only repositories. Writes require write access.
+Each published YAML file must round-trip through the 16 KiB parser.
+The template, rendered page and every original document being removed, archived
+or replaced must fit the 64 KiB recovery limit. Preflight reads those originals
+before the first write. Tree entries for directories and submodules are not documents.
 A truncated tree, stale revision, blocked write or API error stops the run.
 No branch protection settings change. The run is atomic within a repository.
 Earlier successful commits remain in place if another repository fails.
 
 A local journal under `$XDG_STATE_HOME/git-scripts/funding`
 (default `~/.local/state/git-scripts/funding`) records repository names,
-visibility, branch IDs and before/after revisions. Keep journals private.
-After an interruption, check any unmatched attempt against the remote branch.
+visibility, branch IDs, before/after revisions and a digest of changed paths and
+resulting Git object IDs. Keep journals private. The run ID is printed before
+each write. An error can mean GitHub accepted a commit and its reply was lost.
+Check the reported branch before retrying.
 Preview the same selection again to resume. Unchanged paths produce no commit.
 
 [source,shell]
@@ -135,7 +146,11 @@ just funding --rollback RUN-ID --apply
 ----
 
 Recovery checks the current head, original parent, branch, identity, visibility and
-run label. It creates compensating commits in reverse order from the previous Git blobs.
+run label. For a final attempt with a missing reply, an unchanged tip means
+there is nothing to restore there. Otherwise the full change set must match the
+recorded digest. Mismatches stop recovery before any compensating writes.
+Paired rc.1 receipts still work. Unpaired rc.1 attempts need manual review.
+Recovery creates compensating commits in reverse order from the previous Git blobs.
 A later edit requires manual review. A partial rollback also needs review before retrying.
 Use a small selection to keep recovery manageable.
 
@@ -152,11 +167,19 @@ The tool does not enable Sponsorships in repository settings.
 
 == Public templates
 
-Share only the two unfilled templates. To create separate public Gists from a clean checkout,
-review both files first and use an account with Gist access.
+The following preview runs offline and verifies the two unfilled templates
+against the Git blob IDs reviewed for this version.
 
 [source,shell]
 ----
-gh gist create --public --desc "GitHub funding routes template" extras/funding/templates/FUNDING.yml
-gh gist create --public --desc "Project funding page template" extras/funding/templates/FUNDING.adoc
+just funding-gists
+just funding-gists --publish-as LOGIN
 ----
+
+The second command explicitly publishes *public* Gists using the named, authenticated
+GitHub account. It requires a recent GitHub CLI with `gh api --slurp` and Gist access.
+It checks both templates first. A modified file, another login or an ambiguous
+existing description blocks publication. Existing matching Gists are reused after
+checking visibility, owner, filename and exact content. Gists are never updated or
+deleted. After an interruption, check the account and rerun the same command.
+The publisher never reads the farm or your personal YAML.

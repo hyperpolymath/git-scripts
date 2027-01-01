@@ -14,6 +14,7 @@ case System.argv() do
   ["--self-test"] ->
     ExUnit.start()
     Code.require_file("test/funding_test.exs")
+    Code.require_file("test/funding_git_test.exs")
     Code.require_file("test/funding_gists_test.exs")
 
   args ->

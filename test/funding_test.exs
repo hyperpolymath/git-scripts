@@ -63,6 +63,7 @@ defmodule ScriptManager.FundingTest do
       head = GitHub.hash(r.head <> title)
       Process.put({:commit, head}, {title, r.head})
       put(%{r | head: head}, Map.merge(files(r), c) |> Map.reject(fn {_, v} -> is_nil(v) end))
+      if Process.get(:lost) == r.name, do: raise("lost response")
       head
     end
   end
@@ -398,5 +399,107 @@ defmodule ScriptManager.FundingTest do
     assert Process.get(:writes) == [@repo]
     call(~w(--add --include owner/.github --apply))
     assert Process.get(:writes) == [@repo, "owner/.github"]
+  end
+
+  test "Git directories and submodules named funding are not documents" do
+    assert Plan.paths(%{
+      "extras/funding" => {"040000", "tree"},
+      "nested/FUNDING" => {"160000", "submodule"},
+      "docs/FUNDING.adoc" => {"100644", "file"}
+    }) == [@doc_path]
+  end
+
+  test "a marker must be the entire line and the rendered output must be readable" do
+    routes = Routes.parse!(@raw)
+    for page <- ["text // funding:routes", "// funding:routes extra", @page <> @page,
+                 @page <> String.duplicate("x", 65500)] do
+      assert_raise RuntimeError, fn -> Routes.document(page, routes) end
+    end
+    crlf = Routes.document("= Support\r\n\r\n// funding:routes\r\n", routes)
+    refute String.replace(crlf, "\r\n", "") =~ "\n"
+    huge = for n <- 1..2, do: "https://support.test/#{n}" <> String.duplicate("a", 9000)
+    assert_raise RuntimeError, fn -> Routes.encode(%{"custom" => huge}) end
+    assert Routes.parse!(Routes.encode(routes)) == routes
+  end
+
+  test "no farm or target writes precede rollback preflight for a later oversized document" do
+    for {path, action} <- [{"FUNDING.md","delete"}, {@doc_path,"replace"}, {@yaml,"archive"}] do
+      Fake.init("owner/beta", "PRIVATE", %{path => String.duplicate("x", 65537)})
+      call(~w(--sync-farm --replace --all --apply), :error, fn prompt ->
+        if prompt =~ "Type apply", do: flunk("prompted to commit"), else: action
+      end)
+    end
+    refute Process.get(:writes)
+  end
+
+  test "oversized farm originals cannot be overwritten by local input", %{state: state} do
+    Fake.init(@farm, "PRIVATE", %{"funding/FUNDING.yml" => String.duplicate("#", 65537)})
+    File.mkdir_p!(state)
+    file = Path.join(state, "local.yml")
+    File.write!(file, @raw)
+    call(["--sync-farm", "--apply", "--funding-yml", file], :error)
+    refute Process.get(:writes)
+  end
+
+  test "bulk validation uses the same default exceptions as bulk delivery" do
+    Fake.init("owner/.github", "PUBLIC", %{})
+    Process.put(:more, ["owner/.github"])
+    call(~w(--add --all --apply))
+    call(~w(--validate --all))
+    call(~w(--validate --include owner/.github), :error)
+    Fake.put(%{Fake.get(@repo) | skip: "archived"}, %{})
+    call(~w(--validate --include owner/alpha --include owner/beta), :error)
+  end
+
+  defp journal(state) do
+    [log] = Path.wildcard(state <> "/git-scripts/funding/*.jsonl")
+    {Path.basename(log, ".jsonl"),log}
+  end
+
+  test "recovery includes an accepted write with a lost reply and reverses farm last", %{state: state} do
+    original = Fake.files(Fake.get(@farm))
+    Process.put(:lost, "owner/beta")
+    call(~w(--sync-farm --add --all --apply), :error)
+    {id, log} = journal(state)
+    assert length(File.stream!(log) |> Enum.to_list()) == 5
+    assert Bitwise.band(File.stat!(log).mode, 0o777) == 0o600
+    refute File.read!(log) =~ "sponsor.test"
+    Process.delete(:lost)
+    call(["--rollback", id])
+    call(["--rollback", id, "--apply"])
+    assert Process.get(:writes) == [@farm, @repo, "owner/beta", "owner/beta", @repo, @farm]
+    assert Fake.files(Fake.get(@farm)) == original
+    assert Fake.files(Fake.get(@repo)) == %{}
+    assert Fake.files(Fake.get("owner/beta")) == %{}
+  end
+
+  test "refusal at an unchanged branch leaves earlier commits recoverable", %{state: state} do
+    Process.put(:failure, "owner/beta")
+    call(~w(--add --all --apply), :error)
+    {id, _} = journal(state)
+    call(["--rollback", id, "--apply"])
+    assert Process.get(:writes) == [@repo, @repo]
+  end
+
+  test "mismatched unacknowledged diff aborts before any restoration", %{state: state} do
+    Process.put(:lost, "owner/beta")
+    call(~w(--add --all --apply), :error)
+    {id, _} = journal(state)
+    Process.delete(:lost)
+    Fake.put(Fake.get("owner/beta"), %{@yaml => "github: outsider\n"})
+    call(["--rollback", id, "--apply"], :error)
+    assert Process.get(:writes) == [@repo, "owner/beta"]
+  end
+
+  test "a changed branch or mismatched pair blocks all rollback writes", %{state: state} do
+    call(~w(--add --all --apply))
+    {id, log} = journal(state)
+    alpha = Fake.get(@repo)
+    Fake.put(%{alpha | head: GitHub.hash("later")}, %{})
+    call(["--rollback", id, "--apply"], :error)
+    Process.put({:repo, @repo}, alpha)
+    File.write!(log, String.replace(File.read!(log), "owner/alpha", "owner/other", global: false))
+    call(["--rollback", id, "--apply"], :error)
+    assert Process.get(:writes) == [@repo, "owner/beta"]
   end
 end

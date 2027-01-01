@@ -100,7 +100,7 @@ defmodule ScriptManager.Funding.Routes do
   def encode(map) do
     clean = ready!(map)
 
-    for key <- @platforms, Map.has_key?(clean, key), into: "" do
+    encoded = for key <- @platforms, Map.has_key?(clean, key), into: "" do
       val =
         case clean[key] do
           [v] -> v
@@ -109,6 +109,9 @@ defmodule ScriptManager.Funding.Routes do
 
       "#{key}: #{JSON.encode!(val)}\n"
     end
+
+    if parse!(encoded) != clean, do: raise("Funding data did not round trip")
+    encoded
   end
 
   def transfer(base, sources, ask) do
@@ -146,6 +149,7 @@ defmodule ScriptManager.Funding.Routes do
   def document(template, routes) do
     if byte_size(template) > 65536 or not String.valid?(template) or
          Regex.match?(~r/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\{funding_|^[ \t]*include::/m, template) or
+         not Regex.match?(~r/^\/\/ funding:routes\r?$/m, template) or
          length(String.split(template, @marker)) != 2,
        do: raise("Use one #{inspect(@marker)} line and no includes or unresolved fields")
 
@@ -181,6 +185,9 @@ defmodule ScriptManager.Funding.Routes do
         end
       end
 
-    String.replace(template, @marker, Enum.join(lines, "\n"))
+    newline = if String.contains?(template, "\r\n"), do: "\r\n", else: "\n"
+    page = String.replace(template, @marker, Enum.join(lines, newline))
+    if byte_size(page) > 65536, do: raise("Rendered page exceeds 64 KiB")
+    page
   end
 end

@@ -29,7 +29,11 @@ defmodule ScriptManager.Funding.Plan do
   end
 
   def paths(tree) do
-    tree |> Map.keys() |> Enum.filter(&funding?/1) |> Enum.sort()
+    tree
+    |> Map.reject(fn {_, item} -> match?({mode, _} when mode in ["040000", "160000"], item) end)
+    |> Map.keys()
+    |> Enum.filter(&funding?/1)
+    |> Enum.sort()
   end
 
   def funding?(p) do
@@ -92,8 +96,8 @@ defmodule ScriptManager.Funding.Plan do
         choice = ask.("#{inspect(p)} — archive / delete / keep [keep] ")
 
         if choice in ["archive", "delete"] do
-          regular!(tree, p)
-          acc = if choice == "archive", do: archive(tree, p, run, read, acc), else: acc
+          original = original!(tree, p, read)
+          acc = if choice == "archive", do: archive(tree, p, run, original, acc), else: acc
           Map.put(acc, p, nil)
         else
           acc
@@ -112,14 +116,17 @@ defmodule ScriptManager.Funding.Plan do
           Map.put(acc, p, bytes)
 
         mode == :farm ->
+          original!(tree, p, read)
           Map.put(acc, p, bytes)
 
         mode == :replace ->
           case ask.(
                  "#{inspect(p)} differs — archive then replace / replace / keep [keep] (type archive, replace or keep) "
                ) do
-            "archive" -> archive(tree, p, run, read, acc) |> Map.put(p, bytes)
-            "replace" -> Map.put(acc, p, bytes)
+            "archive" -> archive(tree, p, run, original!(tree, p, read), acc) |> Map.put(p, bytes)
+            "replace" ->
+              original!(tree, p, read)
+              Map.put(acc, p, bytes)
             _ -> throw({:preserve, p})
           end
 
@@ -131,7 +138,16 @@ defmodule ScriptManager.Funding.Plan do
     {:preserve, p} -> {:conflict, p}
   end
 
-  defp archive(tree, p, run, read, changes) do
+  # Check the recovery path while the whole run is still read-only.
+  defp original!(tree, p, read) do
+    sha = regular!(tree, p)
+    bytes = read.(p)
+    if byte_size(bytes) > 65536 or GitHub.hash(bytes) != sha,
+      do: raise("Cannot guarantee restoration of #{inspect(p)}")
+    bytes
+  end
+
+  defp archive(tree, p, run, original, changes) do
     dest = @archive <> run <> "/" <> p
     check_parents!(tree, dest)
 
@@ -139,7 +155,7 @@ defmodule ScriptManager.Funding.Plan do
          Enum.any?(Map.keys(changes), &(String.downcase(&1) == String.downcase(dest))),
        do: raise("Archive collision")
 
-    Map.put(changes, dest, read.(p))
+    Map.put(changes, dest, original)
   end
 
   def undo!(tree, before, run, read) do
