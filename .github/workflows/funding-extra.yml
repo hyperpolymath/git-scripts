@@ -53,7 +53,11 @@ jobs:
           MIX_DEPS_PATH: ${{ runner.temp }}/funding-deps
           SCRIPT_MANAGER_DISABLE_WEB: '1'
         run: |
-          mix deps.get --check-locked
+          mix deps.get --check-locked || {
+            mix deps.get
+            git diff -- mix.lock
+            exit 1
+          }
           mix test
           MIX_ENV=prod mix escript.build
           _build/script_manager.escript funding --help | grep -F 'Funding extra'
