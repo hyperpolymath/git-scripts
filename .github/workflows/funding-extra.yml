@@ -2,13 +2,15 @@
 name: Funding extra
 on:
   push:
-    branches: [codex/funding-extra-0.2, main]
+    branches: ['codex/funding-*', main]
     paths:
       - 'extras/funding/**'
       - 'lib/script_manager/funding*'
       - 'lib/script_manager/funding/**'
       - 'lib/script_manager/ownership_guard.ex'
-      - 'test/funding_test.exs'
+      - 'test/funding*_test.exs'
+      - 'mix.exs'
+      - 'mix.lock'
       - 'Justfile'
       - '.github/workflows/funding-extra.yml'
   pull_request:
@@ -17,7 +19,9 @@ on:
       - 'lib/script_manager/funding*'
       - 'lib/script_manager/funding/**'
       - 'lib/script_manager/ownership_guard.ex'
-      - 'test/funding_test.exs'
+      - 'test/funding*_test.exs'
+      - 'mix.exs'
+      - 'mix.lock'
       - 'Justfile'
       - '.github/workflows/funding-extra.yml'
 permissions:
@@ -43,3 +47,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: elixir extras/funding/run.exs --audit --include "$GITHUB_REPOSITORY"
+      - name: Check parent application, isolated dependencies and packaged command
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          MIX_DEPS_PATH: ${{ runner.temp }}/funding-deps
+          SCRIPT_MANAGER_DISABLE_WEB: '1'
+        run: |
+          mix deps.get --check-locked
+          mix test
+          MIX_ENV=prod mix escript.build
+          _build/script_manager.escript funding --help | grep -F 'Funding extra'

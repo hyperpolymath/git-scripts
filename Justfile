@@ -83,3 +83,8 @@ funding *args:
 # Isolated tests without account access
 funding-test:
     @elixir extras/funding/run.exs --self-test
+
+# Review or publish the two pristine community templates as separate public Gists
+[positional-arguments]
+funding-gists *args:
+    @elixir -r lib/script_manager/ownership_guard.ex -r lib/script_manager/funding/git_hub.ex -r lib/script_manager/funding/gists.ex extras/funding/publish.exs "$@"
