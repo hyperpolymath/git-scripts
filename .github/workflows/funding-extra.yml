@@ -8,6 +8,9 @@ on:
       - 'lib/script_manager/funding*'
       - 'lib/script_manager/funding/**'
       - 'lib/script_manager/ownership_guard.ex'
+      - 'lib/script_manager/application.ex'
+      - 'lib/script_manager/web_app.ex'
+      - 'lib/script_manager/cli.ex'
       - 'test/funding*_test.exs'
       - 'mix.exs'
       - 'mix.lock'
@@ -19,6 +22,9 @@ on:
       - 'lib/script_manager/funding*'
       - 'lib/script_manager/funding/**'
       - 'lib/script_manager/ownership_guard.ex'
+      - 'lib/script_manager/application.ex'
+      - 'lib/script_manager/web_app.ex'
+      - 'lib/script_manager/cli.ex'
       - 'test/funding*_test.exs'
       - 'mix.exs'
       - 'mix.lock'
@@ -60,4 +66,9 @@ jobs:
           }
           mix test
           MIX_ENV=prod mix escript.build
-          _build/script_manager.escript funding --help | grep -F 'Funding extra'
+          cli="$PWD/_build/script_manager.escript"
+          work="$(mktemp -d)"
+          cd "$work"
+          env -u SCRIPT_MANAGER_DISABLE_WEB "$cli" funding --help > help.txt
+          grep -F 'Funding extra' help.txt
+          test ! -e priv && test ! -e reports

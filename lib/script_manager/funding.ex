@@ -153,7 +153,8 @@ defmodule ScriptManager.Funding do
       end)
       |> Enum.map(fn r ->
         # An owner-wide default could also affect repositories excluded from this run.
-        if String.ends_with?(r.name, "/.github") && (opts[:add] || opts[:replace] || opts[:validate]) do
+        if String.ends_with?(r.name, "/.github") &&
+             (opts[:add] || opts[:replace] || opts[:validate]) do
           if opts[:all] do
             %{r | skip: "owner defaults require explicit --include"}
           else
@@ -175,7 +176,7 @@ defmodule ScriptManager.Funding do
     IO.puts("#{length(ok)} eligible · #{length(skip)} ineligible")
 
     if opts[:validate] && opts[:include] && skip != [],
-       do: raise("Cannot validate all explicitly selected repositories")
+      do: raise("Cannot validate all explicitly selected repositories")
 
     if ok == [] &&
          (opts[:all] || opts[:include] || opts[:add] || opts[:replace] || opts[:transfer] ||
@@ -271,7 +272,15 @@ defmodule ScriptManager.Funding do
 
       fc =
         if opts[:sync_farm],
-          do: Plan.make(ft, %{@farm_yaml => yaml, @farm_doc => template}, :farm, run, reader(farm, ft, api), nil),
+          do:
+            Plan.make(
+              ft,
+              %{@farm_yaml => yaml, @farm_doc => template},
+              :farm,
+              run,
+              reader(farm, ft, api),
+              nil
+            ),
           else: %{}
 
       if match?({:conflict, _}, fc), do: raise("Conflicting farm paths")
@@ -351,6 +360,7 @@ defmodule ScriptManager.Funding do
       Enum.frequencies_by(repos, fn r ->
         t = api.tree(r)
         paths = Plan.paths(t)
+
         for p <- Enum.sort(Plan.preserved(t)) do
           IO.puts("Unmanaged · #{r.name} · #{inspect(p)} (preserved)")
         end
@@ -419,8 +429,17 @@ defmodule ScriptManager.Funding do
 
   defp write(r, c, run, api, archive_run \\ nil) do
     digest = fingerprint(Map.keys(c), fn p -> if c[p], do: GitHub.hash(c[p]) end)
-    row = %{name: r.name, id: r.id, head: r.head, ref: r.ref, visibility: r.visibility,
-            plan: digest, archive_run: archive_run || run}
+
+    row = %{
+      name: r.name,
+      id: r.id,
+      head: r.head,
+      ref: r.ref,
+      visibility: r.visibility,
+      plan: digest,
+      archive_run: archive_run || run
+    }
+
     IO.puts("Writing #{r.name} · recovery run #{run}")
     record(run, row)
     after_sha = api.commit(r, c, title(run))
@@ -430,17 +449,25 @@ defmodule ScriptManager.Funding do
 
   defp receipts(path) do
     rows = File.stream!(path) |> Enum.map(&JSON.decode!/1)
+
     entries =
-      rows |> Enum.chunk_every(2) |> Enum.map(fn
+      rows
+      |> Enum.chunk_every(2)
+      |> Enum.map(fn
         [before, %{"after" => sha} = confirmed] when is_binary(sha) ->
           if Map.delete(confirmed, "after") != before, do: raise("Mismatched journal rows")
           confirmed
+
         [%{"plan" => _} = attempt] when not is_map_key(attempt, "after") ->
           attempt
-        _ -> raise "Unpaired or incomplete journal. Check the branch manually"
+
+        _ ->
+          raise "Unpaired or incomplete journal. Check the branch manually"
       end)
+
     if entries == [] or Enum.uniq_by(entries, & &1["name"]) != entries,
-       do: raise("Empty or duplicate journal entries")
+      do: raise("Empty or duplicate journal entries")
+
     Enum.reverse(entries)
   end
 
@@ -451,9 +478,11 @@ defmodule ScriptManager.Funding do
 
   defp restore(entry, id, api) do
     r = api.get(GitHub.name!(entry["name"]))
+
     unless is_nil(r.skip) and r.id == entry["id"] and r.ref == entry["ref"] and
-             r.visibility == entry["visibility"] and (is_nil(entry["after"]) or r.head == entry["after"]),
-      do: raise("Rollback blocked by changed repository #{r.name}")
+             r.visibility == entry["visibility"] and
+             (is_nil(entry["after"]) or r.head == entry["after"]),
+           do: raise("Rollback blocked by changed repository #{r.name}")
 
     if is_nil(entry["after"]) and r.head == entry["head"] do
       IO.puts("Unconfirmed write · unchanged tip at #{r.name}, nothing to restore")
@@ -465,15 +494,21 @@ defmodule ScriptManager.Funding do
       prior = api.tree(%{r | head: parent})
       archive_run = check_run!(Map.get(entry, "archive_run", id))
       changes = Plan.undo!(current, prior, archive_run, &api.blob(r, &1))
-      actual = fingerprint(Map.keys(changes), fn p ->
-        if Map.has_key?(current, p), do: Plan.regular!(current, p)
-      end)
+
+      actual =
+        fingerprint(Map.keys(changes), fn p ->
+          if Map.has_key?(current, p), do: Plan.regular!(current, p)
+        end)
 
       # Paired rc.1 receipts predate the digest. An unmatched write always needs one.
       unless map_size(changes) > 0 and
-               (entry["plan"] == actual or (is_binary(entry["after"]) and not Map.has_key?(entry, "plan"))),
-        do: raise("Remote changes do not match the recorded funding plan")
-      if is_nil(entry["after"]), do: IO.puts("Recovered unacknowledged commit #{r.head} in #{r.name}")
+               (entry["plan"] == actual or
+                  (is_binary(entry["after"]) and not Map.has_key?(entry, "plan"))),
+             do: raise("Remote changes do not match the recorded funding plan")
+
+      if is_nil(entry["after"]),
+        do: IO.puts("Recovered unacknowledged commit #{r.head} in #{r.name}")
+
       IO.puts("Restore #{r.name} to funding state at #{parent}")
       show(changes, current)
       [{r, changes, archive_run}]

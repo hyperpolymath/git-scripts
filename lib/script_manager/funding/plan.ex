@@ -46,8 +46,9 @@ defmodule ScriptManager.Funding.Plan do
   end
 
   def funding?(p) do
-    named?(p) and (String.downcase(Path.basename(p)) == "funding" or
-                     String.downcase(Path.extname(p)) in @documents)
+    named?(p) and
+      (String.downcase(Path.basename(p)) == "funding" or
+         String.downcase(Path.extname(p)) in @documents)
   end
 
   def preserved(tree) do
@@ -140,11 +141,15 @@ defmodule ScriptManager.Funding.Plan do
           case ask.(
                  "#{inspect(p)} differs — archive then replace / replace / keep [keep] (type archive, replace or keep) "
                ) do
-            "archive" -> archive(tree, p, run, original!(tree, p, read), acc) |> Map.put(p, bytes)
+            "archive" ->
+              archive(tree, p, run, original!(tree, p, read), acc) |> Map.put(p, bytes)
+
             "replace" ->
               original!(tree, p, read)
               Map.put(acc, p, bytes)
-            _ -> throw({:preserve, p})
+
+            _ ->
+              throw({:preserve, p})
           end
 
         true ->
@@ -159,8 +164,10 @@ defmodule ScriptManager.Funding.Plan do
   defp original!(tree, p, read) do
     sha = regular!(tree, p)
     bytes = read.(p)
+
     if byte_size(bytes) > 65536 or GitHub.hash(bytes) != sha,
       do: raise("Cannot guarantee restoration of #{inspect(p)}")
+
     bytes
   end
 

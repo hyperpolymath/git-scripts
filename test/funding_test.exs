@@ -46,6 +46,7 @@ defmodule ScriptManager.FundingTest do
       names = ~w(owner/alpha owner/beta owner/.git-private-farm)
       Enum.map(names ++ Process.get(:more, []), &get/1)
     end
+
     def get(name), do: Process.get({:repo, name}) || raise("missing repo")
     def tree(r), do: Process.get({:tree, r.head}) || raise("missing tree")
     def blob(_, sha), do: Process.get({:blob, sha}) || raise("missing blob")
@@ -416,27 +417,35 @@ defmodule ScriptManager.FundingTest do
     tree = Fake.tree(Fake.get(@repo))
     assert Enum.sort(Plan.preserved(tree)) == Enum.sort(Map.keys(files))
     assert Plan.paths(tree) == []
+
     call(~w(--replace --include owner/alpha --apply), :ok, fn prompt ->
       unless prompt =~ "Type apply", do: flunk("offered a protected file for removal")
       approve(prompt)
     end)
+
     assert Map.take(Fake.files(Fake.get(@repo)), Map.keys(files)) == files
   end
 
   test "Git directories and submodules named funding are not documents" do
     assert Plan.paths(%{
-      "extras/funding" => {"040000", "tree"},
-      "nested/FUNDING" => {"160000", "submodule"},
-      "docs/FUNDING.adoc" => {"100644", "file"}
-    }) == [@doc_path]
+             "extras/funding" => {"040000", "tree"},
+             "nested/FUNDING" => {"160000", "submodule"},
+             "docs/FUNDING.adoc" => {"100644", "file"}
+           }) == [@doc_path]
   end
 
   test "a marker must be the entire line and the rendered output must be readable" do
     routes = Routes.parse!(@raw)
-    for page <- ["text // funding:routes", "// funding:routes extra", @page <> @page,
-                 @page <> String.duplicate("x", 65500)] do
+
+    for page <- [
+          "text // funding:routes",
+          "// funding:routes extra",
+          @page <> @page,
+          @page <> String.duplicate("x", 65500)
+        ] do
       assert_raise RuntimeError, fn -> Routes.document(page, routes) end
     end
+
     crlf = Routes.document("= Support\r\n\r\n// funding:routes\r\n", routes)
     refute String.replace(crlf, "\r\n", "") =~ "\n"
     huge = for n <- 1..2, do: "https://support.test/#{n}" <> String.duplicate("a", 9000)
@@ -445,12 +454,14 @@ defmodule ScriptManager.FundingTest do
   end
 
   test "no farm or target writes precede rollback preflight for a later oversized document" do
-    for {path, action} <- [{"FUNDING.md","delete"}, {@doc_path,"replace"}, {@yaml,"archive"}] do
+    for {path, action} <- [{"FUNDING.md", "delete"}, {@doc_path, "replace"}, {@yaml, "archive"}] do
       Fake.init("owner/beta", "PRIVATE", %{path => String.duplicate("x", 65537)})
+
       call(~w(--sync-farm --replace --all --apply), :error, fn prompt ->
         if prompt =~ "Type apply", do: flunk("prompted to commit"), else: action
       end)
     end
+
     refute Process.get(:writes)
   end
 
@@ -475,10 +486,12 @@ defmodule ScriptManager.FundingTest do
 
   defp journal(state) do
     [log] = Path.wildcard(state <> "/git-scripts/funding/*.jsonl")
-    {Path.basename(log, ".jsonl"),log}
+    {Path.basename(log, ".jsonl"), log}
   end
 
-  test "recovery includes an accepted write with a lost reply and reverses farm last", %{state: state} do
+  test "recovery includes an accepted write with a lost reply and reverses farm last", %{
+    state: state
+  } do
     original = Fake.files(Fake.get(@farm))
     Process.put(:lost, "owner/beta")
     call(~w(--sync-farm --add --all --apply), :error)

@@ -100,15 +100,16 @@ defmodule ScriptManager.Funding.Routes do
   def encode(map) do
     clean = ready!(map)
 
-    encoded = for key <- @platforms, Map.has_key?(clean, key), into: "" do
-      val =
-        case clean[key] do
-          [v] -> v
-          vs -> vs
-        end
+    encoded =
+      for key <- @platforms, Map.has_key?(clean, key), into: "" do
+        val =
+          case clean[key] do
+            [v] -> v
+            vs -> vs
+          end
 
-      "#{key}: #{JSON.encode!(val)}\n"
-    end
+        "#{key}: #{JSON.encode!(val)}\n"
+      end
 
     if parse!(encoded) != clean, do: raise("Funding data did not round trip")
     encoded
