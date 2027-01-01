@@ -28,7 +28,7 @@ RUN cli_arch="$(dpkg --print-architecture)" \
     && rm /tmp/gh.deb
 
 WORKDIR /opt/git-scripts
-COPY scripts/branch-protection-apply.sh scripts/branch-protection-apply.sh
+COPY scripts/branch-protection-repair.sh scripts/branch-protection-repair.sh
 COPY scripts/lib/common.sh scripts/lib/common.sh
 COPY config/owners.config config/owners.config
 COPY test/branch-protection-apply-test.sh test/branch-protection-apply-test.sh
@@ -42,9 +42,10 @@ ENV GS_BACKUP_DIR=/state/backups \
 USER 10001:10001
 
 # Check the packaged files as the runtime user. The suite mocks every gh call.
-RUN bash -n scripts/branch-protection-apply.sh test/branch-protection-apply-test.sh \
+RUN bash -n scripts/branch-protection-repair.sh \
+    && bash -n test/branch-protection-apply-test.sh \
     && gh api --help | grep -q -- --slurp \
     && bash test/branch-protection-apply-test.sh
 
-ENTRYPOINT ["bash", "/opt/git-scripts/scripts/branch-protection-apply.sh"]
+ENTRYPOINT ["bash", "/opt/git-scripts/scripts/branch-protection-repair.sh"]
 CMD ["--help"]

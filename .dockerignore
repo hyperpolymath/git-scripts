@@ -3,7 +3,7 @@
 **
 !Containerfile.maintenance
 !scripts/
-!scripts/branch-protection-apply.sh
+!scripts/branch-protection-repair.sh
 !scripts/lib/
 !scripts/lib/common.sh
 !config/
