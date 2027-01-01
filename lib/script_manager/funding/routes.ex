@@ -2,7 +2,7 @@
 defmodule ScriptManager.Funding.Routes do
   @moduledoc "Restricted funding schema over yamerl. The only published YAML is reconstructed from validated data."
   @platforms ~w(github buy_me_a_coffee ko_fi liberapay patreon polar open_collective thanks_dev issuehunt community_bridge lfx_crowdfunding tidelift custom)
-  @examples ~r/(?:\b|_)(?:USERNAME(?:_\d+)?|USER_NAME|PROJECT-NAME|PACKAGE-NAME|PLATFORM-NAME|COLLECTIVE_SLUG|PLACEHOLDER|TODO|REPLACE_ME)\b|example\.(?:org|com|net)\b|\.example(?:\/|$)/i
+  @examples ~r/(?:\b|_)(?:USERNAME(?:_\d+)?|USER_NAME|PROJECT-NAME|PACKAGE-NAME|PLATFORM-NAME|COLLECTIVE_SLUG|PLACEHOLDER|TO[ _-]?DO|REPLACE_ME)\b|example\.(?:org|com|net)\b|\.example(?:\/|$)/i
   @marker "// funding:routes"
 
   def parse!(text) do
@@ -78,10 +78,13 @@ defmodule ScriptManager.Funding.Routes do
 
   defp valid?(_, s), do: Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/, s)
 
+  defp identity("github", value), do: String.downcase(value)
+  defp identity(_, value), do: value
+
   defp check_count!(key, values) do
     max = Map.get(%{"custom" => 4, "github" => 5}, key, 1)
 
-    keys = if key == "github", do: Enum.map(values, &String.downcase/1), else: values
+    keys = Enum.map(values, &identity(key, &1))
 
     if length(values) > max or Enum.uniq(keys) != keys,
       do: raise("Too many or repeated #{key} entries")
@@ -100,15 +103,19 @@ defmodule ScriptManager.Funding.Routes do
   def encode(map) do
     clean = ready!(map)
 
-    for key <- @platforms, Map.has_key?(clean, key), into: "" do
-      val =
-        case clean[key] do
-          [v] -> v
-          vs -> vs
-        end
+    encoded =
+      for key <- @platforms, Map.has_key?(clean, key), into: "" do
+        val =
+          case clean[key] do
+            [v] -> v
+            vs -> vs
+          end
 
-      "#{key}: #{JSON.encode!(val)}\n"
-    end
+        "#{key}: #{JSON.encode!(val)}\n"
+      end
+
+    if parse!(encoded) != clean, do: raise("Funding data did not round trip")
+    encoded
   end
 
   def transfer(base, sources, ask) do
@@ -118,13 +125,17 @@ defmodule ScriptManager.Funding.Routes do
           {key, vs} <- entries,
           v <- vs,
           not placeholder?(v),
-          do: {{key, v}, source}
+          do: {{key, identity(key, v)}, {v, source}}
 
     candidates
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.sort()
-    |> Enum.reduce(base, fn {{key, v}, origins}, acc ->
+    |> Enum.reduce(base, fn {{key, id}, matches}, acc ->
+      # Retain the first spelling for review and include every source in one prompt.
+      [{v, _} | _] = matches
+      origins = Enum.map(matches, &elem(&1, 1)) |> Enum.uniq()
       old = Map.get(acc, key, [])
+      present = Enum.any?(old, &(identity(key, &1) == id))
       slot = Enum.find_index(old, &placeholder?/1)
 
       open =
@@ -132,7 +143,7 @@ defmodule ScriptManager.Funding.Routes do
           (Map.get(base, key, []) == [] and key in ["custom", "github"] and
              length(old) < if(key == "custom", do: 4, else: 5))
 
-      if open and v not in old and
+      if open and not present and
            ask.(
              "Publish #{key} = #{inspect(v)} from #{Enum.join(origins, ", ")} to the selected scope? [yes/no] "
            ) == "yes" do
@@ -146,6 +157,7 @@ defmodule ScriptManager.Funding.Routes do
   def document(template, routes) do
     if byte_size(template) > 65536 or not String.valid?(template) or
          Regex.match?(~r/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\{funding_|^[ \t]*include::/m, template) or
+         not Regex.match?(~r/^\/\/ funding:routes\r?$/m, template) or
          length(String.split(template, @marker)) != 2,
        do: raise("Use one #{inspect(@marker)} line and no includes or unresolved fields")
 
@@ -181,6 +193,9 @@ defmodule ScriptManager.Funding.Routes do
         end
       end
 
-    String.replace(template, @marker, Enum.join(lines, "\n"))
+    newline = if String.contains?(template, "\r\n"), do: "\r\n", else: "\n"
+    page = String.replace(template, @marker, Enum.join(lines, newline))
+    if byte_size(page) > 65536, do: raise("Rendered page exceeds 64 KiB")
+    page
   end
 end

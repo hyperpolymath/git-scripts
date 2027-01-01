@@ -4,7 +4,7 @@
 # Offline contract tests: the fake gh records every attempted mutation.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-APPLIER="${APPLIER_UNDER_TEST:-${ROOT}/scripts/branch-protection-apply.sh}"
+APPLIER="${APPLIER_UNDER_TEST:-${ROOT}/scripts/branch-protection-repair.sh}"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/ruleset-tests.XXXXXX")"
 trap 'rm -rf -- "${TEST_ROOT}"' EXIT
 mkdir -p "${TEST_ROOT}/bin"

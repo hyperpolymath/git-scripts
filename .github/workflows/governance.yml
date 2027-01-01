@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   governance:
-    uses: metadatastician/standards/.github/workflows/governance-reusable.yml@a8f7249c3c5aef1ed6dfa16e637f13dfde815464
+    uses: metadatastician/standards/.github/workflows/governance-reusable.yml@de59a42e2b9ab1ea69209663a09117c4f51dfb70
     permissions:
       actions: read
       contents: read
@@ -27,13 +27,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check shell syntax and offline ruleset behaviour
         shell: bash
         run: |
-          bash -n scripts/branch-protection-apply.sh test/branch-protection-apply-test.sh
+          bash -n scripts/branch-protection-apply.sh
+          bash -n scripts/branch-protection-repair.sh
+          bash -n test/branch-protection-apply-test.sh
           bash test/branch-protection-apply-test.sh
       - name: Build the maintenance CLI package
         run: docker build --file Containerfile.maintenance --tag git-scripts-maintenance:test .

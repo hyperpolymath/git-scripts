@@ -1,0 +1,57 @@
+= Funding extra 0.2.0-rc.2
+:toc:
+
+This candidate adds recovery for uncertain GitHub responses, preflight checks
+for original and generated documents, disposable Git repositories for testing
+and a publisher for the unfilled templates. It leaves recipient decisions to the
+maintainer. It changes neither repository settings nor branch rules.
+
+== Repeatable checks
+
+Use a clean checkout with Git, just, GitHub CLI, Elixir 1.19 and OTP 27.
+Keep dependency downloads separate from the historical files under `deps/`.
+
+[source,shell]
+----
+export MIX_DEPS_PATH="$(mktemp -d)"
+export SCRIPT_MANAGER_DISABLE_WEB=1
+just funding-test
+just funding-gists
+mix deps.get --check-locked
+mix test
+MIX_ENV=prod mix escript.build
+_build/script_manager.escript funding --help
+----
+
+The offline tests exercise three disposable Git repositories. They cover farm-first
+commit order, visibility labels, repeat delivery, per-file decisions, stale branch
+tips and exact tree restoration. A simulated API covers interrupted requests.
+These checks cannot establish sponsorship eligibility or the permissions of a live account.
+
+== One-repository pilot
+
+. Review the two templates and the intended payees. Confirm the owner list.
+  Decide whether the chosen repository needs a root link. Record the reviewed
+  branch tips locally. Keep the private repository inventory out of issue trackers.
+. Preview farm sync. Review all values, including links imported from private projects.
+  Confirm only that operation. Read back the two canonical source files.
+. Audit one writable, non-fork repository. Preview the additive operation.
+  On conflict, inspect the existing files and make each replacement decision separately.
+  Preserve the original by choosing archive when appropriate.
+. Apply only to the selected repository. Record the run ID locally. Inspect the
+  resulting commit, rendered page and Sponsor button where available.
+. Run validation with the same selection and root-link option. A second identical
+  preview should find no changes. Preview rollback against the recorded run.
+  A failed or ambiguous check stops expansion. Review later edits manually.
+. Repeat with one private test repository before a wider deployment.
+  Longer runs consume API quota and have no cross-repository transaction.
+  Use explicit batches and retain the journals until the rollout is accepted.
+
+== Release decision
+
+Keep the candidate untagged until the relevant checks pass and the maintainer
+accepts the pilot results. Review exceptions and remaining failures separately.
+Wider distribution, changes to inherited defaults and signed release publication
+each require an explicit maintainer decision. A preview authorises none of them.
+
+The templates and command syntax are documented in link:README.adoc[the operator guide].

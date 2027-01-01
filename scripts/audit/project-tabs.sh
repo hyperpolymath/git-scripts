@@ -18,7 +18,7 @@
 
 set -uo pipefail
 __SD="$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-. "${__SD}/lib/common.sh"
+. "${__SD}/../lib/common.sh"
 GS_SCRIPT_NAME="project-tabs-audit"
 gs::strict
 gs::install_trap
@@ -298,7 +298,7 @@ fi
 
 echo "# -- Set descriptions (fill in the quotes) --"
 for r in "${REPOS_NO_DESC[@]+"${REPOS_NO_DESC[@]}"}"; do
-    [[ -n "$r" ]] && echo "# gh repo edit ${OWNER}/${r} --description \"TODO: add description\""
+    [[ -n "$r" ]] && echo "# gh repo edit ${OWNER}/${r} --description \"REPLACE_WITH_REPOSITORY_DESCRIPTION\""
 done
 echo ""
 

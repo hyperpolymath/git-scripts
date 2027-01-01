@@ -5,10 +5,9 @@
 # fix-unwrap-to-match.sh — convert bare .unwrap() Rust calls to a safer form.
 #
 # IMPORTANT: per memory feedback_unwrap_to_expect_antipattern,
-# `.unwrap()` → `.expect("TODO")` is an ANTI-PATTERN — same panic, false debt
-# marker. By default this script SKIPS that transformation and instead just
-# REPORTS findings. Use --apply-expect to opt in to the legacy behaviour
-# (e.g. when the user has already triaged each site and wants the marker).
+# Replacing `.unwrap()` with a generic `.expect()` message still panics.
+# By default this script only reports findings. Use --apply-expect to opt in
+# to the rewrite after triaging each site.
 #
 # Self-healing/safe behaviour:
 #   * Per-file snapshot saved before any edit; rollback path printed on
@@ -19,7 +18,7 @@
 
 set -uo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-. "${SCRIPT_DIR}/lib/common.sh"
+. "${SCRIPT_DIR}/../lib/common.sh"
 
 GS_SCRIPT_NAME="fix-unwrap-to-match"
 GS_HELP_TEXT="Usage: fix-unwrap-to-match.sh [--apply-expect] [--dry-run] <repo-path> [finding-json]
@@ -28,8 +27,8 @@ By default this script REPORTS bare .unwrap() calls in non-test Rust code
 without modifying them (per the unwrap-to-expect anti-pattern memo).
 
 Options:
-      --apply-expect   Opt in to the .unwrap() -> .expect(\"TODO: handle\") rewrite
-                       (NOT recommended; same panic, just adds a comment).
+      --apply-expect   Replace each .unwrap() with .expect() and a generic
+                       panic message.
   -n, --dry-run        Show what would change.
   -y, --yes            Skip confirmation when --apply-expect is set.
   -j, --jobs N         Parallel workers for file iteration.
@@ -88,7 +87,7 @@ gs::info "repo=${REPO_PATH}  apply=${OPT_APPLY}  dry-run=${GS_DRY_RUN}"
 [[ -n "${FINDING_JSON}" ]] && gs::info "finding=${FINDING_JSON}"
 
 if (( OPT_APPLY )) && ! gs::is_dry_run; then
-    gs::warn "--apply-expect is enabled. This is an anti-pattern (panic preserved, fake debt marker)."
+    gs::warn "--apply-expect is enabled. Each rewritten call can still panic."
     gs::confirm "Proceed anyway?" || gs::die "aborted"
 fi
 
@@ -125,7 +124,7 @@ while IFS= read -r -d '' f; do
         fi
         snap="$(gs::snapshot "${f}")"
         gs::debug "snapshot: ${snap}"
-        if sed -i -E '/^\s*\/\//!{ /\.expect\s*\(/!s/\.unwrap\(\)/\.expect("TODO: handle error")/g }' "${f}"; then
+        if sed -i -E '/^\s*\/\//!{ /\.expect\s*\(/!s/\.unwrap\(\)/\.expect("operation returned an error or no value")/g }' "${f}"; then
             (( EDITED++ )) || true
             gs::info "rewrote ${local_count} site(s) in ${rel}"
         else

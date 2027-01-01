@@ -9,7 +9,7 @@ defmodule ScriptManager.Application do
 
   @impl true
   def start(_type, _args) do
-    if web_disabled?() do
+    if web_disabled?() or not ScriptManager.WebApp.available?() do
       opts = [strategy: :one_for_one, name: ScriptManager.Supervisor]
       Supervisor.start_link([], opts)
     else
@@ -29,11 +29,7 @@ defmodule ScriptManager.Application do
   end
 
   defp web_disabled? do
-    case System.get_env("SCRIPT_MANAGER_DISABLE_WEB") do
-      "1" -> true
-      "true" -> true
-      "TRUE" -> true
-      _ -> false
-    end
+    match?(["funding" | _], System.argv()) or
+      System.get_env("SCRIPT_MANAGER_DISABLE_WEB") in ["1", "true", "TRUE"]
   end
 end
