@@ -35,6 +35,13 @@ See the link:extras/funding/README.adoc[funding guide] for the two templates,
 private source, account review, replacement and recovery.
 
 
+=== Maintenance commands
+
+The maintenance image packages `scripts/branch-protection-repair.sh`, the additive
+repair utility for an existing baseline. Its offline tests use a simulated GitHub CLI.
+The separate `scripts/branch-protection-apply.sh` rolls out a policy from an external
+canon. It is outside this image. Funding commands do not invoke either operation.
+
 === Run the TUI
 
 [source,bash]

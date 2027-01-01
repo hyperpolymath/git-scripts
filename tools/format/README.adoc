@@ -1,0 +1,6 @@
+= Repository formatter
+
+Prettier is a development tool for this Elixir repository. Its package and Bun
+lockfile live here. Run `mise run lint` and `mise run fmt` at the repository
+root so the existing ignore rules still apply. The UI keeps its independent
+manifest. No JavaScript runtime is required by the funding CLI.
