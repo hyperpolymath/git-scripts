@@ -351,6 +351,9 @@ defmodule ScriptManager.Funding do
       Enum.frequencies_by(repos, fn r ->
         t = api.tree(r)
         paths = Plan.paths(t)
+        for p <- Enum.sort(Plan.preserved(t)) do
+          IO.puts("Unmanaged · #{r.name} · #{inspect(p)} (preserved)")
+        end
 
         status =
           cond do

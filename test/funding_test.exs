@@ -401,6 +401,28 @@ defmodule ScriptManager.FundingTest do
     assert Process.get(:writes) == [@repo, "owner/.github"]
   end
 
+  test "unfinished account labels remain placeholders across common spellings" do
+    for value <- ["to-do", "to_do", "To do", "todo"], do: assert(Routes.placeholder?(value))
+  end
+
+  test "source code and unknown funding extensions stay out of replacement" do
+    files = %{
+      "lib/script_manager/funding.ex" => "source",
+      "src/FUNDING.rs" => "code",
+      "FUNDING.unrecognised" => "manual"
+    }
+
+    Fake.init(@repo, "PUBLIC", files)
+    tree = Fake.tree(Fake.get(@repo))
+    assert Enum.sort(Plan.preserved(tree)) == Enum.sort(Map.keys(files))
+    assert Plan.paths(tree) == []
+    call(~w(--replace --include owner/alpha --apply), :ok, fn prompt ->
+      unless prompt =~ "Type apply", do: flunk("offered a protected file for removal")
+      approve(prompt)
+    end)
+    assert Map.take(Fake.files(Fake.get(@repo)), Map.keys(files)) == files
+  end
+
   test "Git directories and submodules named funding are not documents" do
     assert Plan.paths(%{
       "extras/funding" => {"040000", "tree"},

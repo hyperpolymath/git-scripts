@@ -107,7 +107,7 @@ the repositories, including private ones. API visibility limits the inventory.
 |`--audit`, `--status` |Count documents visible on eligible branches. A path alone does not establish that a Sponsor button is enabled.
 |`--add` |Create missing `.github/FUNDING.yml` and `docs/FUNDING.adoc`. A conflicting destination or case variant preserves the entire repository, so a new page cannot contradict an existing account.
 |`--top-link` |Also manage a small root `FUNDING.adoc` link. Without this switch, replacement treats an existing root page as a separate document to review.
-|`--replace` |Inspect nested `FUNDING` and `FUNDING.*` files case-insensitively. Templates shipped with this tool and its own archives are excluded. Type `archive`, `delete` or `keep` for each legacy path. For an existing destination, choose `archive`, `replace` or `keep`. Keeping a conflicting destination cancels all changes to that repository.
+|`--replace` |Inspect nested `FUNDING` and `FUNDING.*` documents case-insensitively. Audit lists unrecognised extensions separately. Source code such as `funding.ex` stays untouched. Templates shipped with this tool and its own archives are excluded. Type `archive`, `delete` or `keep` for each legacy path. For an existing destination, choose `archive`, `replace` or `keep`. Keeping a conflicting destination cancels all changes to that repository.
 |`--validate` |Compare target bytes with the rendered farm data. Drift or a conflict returns nonzero. Use the same top-link setting as the delivery.
 |`--apply` |After review and an explicit typed confirmation, commit changes. Without it all operations are previews. A conflict returns nonzero even if other approved repositories succeeded.
 |===

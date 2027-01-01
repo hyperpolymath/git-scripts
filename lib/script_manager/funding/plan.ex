@@ -4,6 +4,8 @@ defmodule ScriptManager.Funding.Plan do
   alias ScriptManager.Funding.GitHub
   @archive ".machine_readable/archive/funding/"
   @reserved ["extras/funding/templates/", @archive]
+  @documents ~w(.adoc .asciidoc .asc .md .mdx .markdown .mkd .rst .txt .text .org .wiki .textile
+                .yml .yaml .json .toml .html .htm .pdf .odt .doc .docx .rtf)
   @yml ".github/FUNDING.yml"
   @doc_path "docs/FUNDING.adoc"
   @pointer "= Funding\n\nlink:docs/FUNDING.adoc[Ways to support this project]\n"
@@ -36,9 +38,24 @@ defmodule ScriptManager.Funding.Plan do
     |> Enum.sort()
   end
 
-  def funding?(p) do
+  # A basename alone would make the Elixir source funding.ex a deletion candidate.
+  # Unknown formats remain visible in the audit and are never offered for removal.
+  defp named?(p) do
     not String.starts_with?(String.downcase(p), @reserved) and
       Regex.match?(~r/\Afunding(?:\..+)?\z/i, Path.basename(p))
+  end
+
+  def funding?(p) do
+    named?(p) and (String.downcase(Path.basename(p)) == "funding" or
+                     String.downcase(Path.extname(p)) in @documents)
+  end
+
+  def preserved(tree) do
+    for {p, {mode, _}} <- tree,
+        mode not in ["040000", "160000"],
+        named?(p),
+        not funding?(p),
+        do: p
   end
 
   def safe!(p) do

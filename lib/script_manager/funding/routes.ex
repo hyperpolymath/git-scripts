@@ -2,7 +2,7 @@
 defmodule ScriptManager.Funding.Routes do
   @moduledoc "Restricted funding schema over yamerl. The only published YAML is reconstructed from validated data."
   @platforms ~w(github buy_me_a_coffee ko_fi liberapay patreon polar open_collective thanks_dev issuehunt community_bridge lfx_crowdfunding tidelift custom)
-  @examples ~r/(?:\b|_)(?:USERNAME(?:_\d+)?|USER_NAME|PROJECT-NAME|PACKAGE-NAME|PLATFORM-NAME|COLLECTIVE_SLUG|PLACEHOLDER|TODO|REPLACE_ME)\b|example\.(?:org|com|net)\b|\.example(?:\/|$)/i
+  @examples ~r/(?:\b|_)(?:USERNAME(?:_\d+)?|USER_NAME|PROJECT-NAME|PACKAGE-NAME|PLATFORM-NAME|COLLECTIVE_SLUG|PLACEHOLDER|TO[ _-]?DO|REPLACE_ME)\b|example\.(?:org|com|net)\b|\.example(?:\/|$)/i
   @marker "// funding:routes"
 
   def parse!(text) do
